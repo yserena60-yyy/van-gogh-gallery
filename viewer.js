@@ -16,7 +16,7 @@ import { validateYellowHouse, yellowHouseConnection } from './yellow-house-data.
 import { validateAuvers } from './auvers-data.js';
 import { mountLanguageSwitch, onLanguageChange, registerExhibitionTranslations, translate } from './i18n.js';
 import { prepareGalleryRendering } from './render-preparation.js?v=2026-10-06-first-hall-flow';
-import { mountGuestbook } from './guestbook.js?v=shared-guestbook-1';
+import { mountGuestbook } from './guestbook.js?v=shared-guestbook-2';
 
 const viewer = document.querySelector('#viewer');
 const loading = document.querySelector('#loading');
@@ -366,7 +366,7 @@ async function loadExhibitionModel() {
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
           const part = await fetch(url(`${index}.bin`), {
-            signal: AbortSignal.timeout(30000),
+            signal: AbortSignal.timeout(120000),
             cache: attempt ? 'reload' : 'default',
           });
           if (!part.ok) throw new Error(`HTTP ${part.status}`);
@@ -2496,6 +2496,12 @@ loadGallery().catch((cause) => {
   error.textContent = location.protocol === 'file:'
     ? 'Start with npm start rather than opening this HTML file directly.'
     : `Gallery could not load. ${cause?.message ?? 'A gallery resource did not load.'} Please refresh to try again.`;
+  if (location.protocol !== 'file:') {
+    const link = document.createElement('a');
+    link.href = './?guestbook';
+    link.textContent = translate('Leave a reflection');
+    error.append(document.createElement('br'), link);
+  }
   error.hidden = false;
   console.error(cause);
 });

@@ -636,7 +636,30 @@
     </dialog>
     <div id="error" role="alert" hidden></div>
   </main>
-    <script type="module" src="./viewer.js?v=shared-guestbook-3"></script>
+    <script type="module">
+      if (new URLSearchParams(location.search).has('guestbook')) {
+        const dialog = document.querySelector('#guestbook');
+        const viewer = document.querySelector('#viewer');
+        viewer.classList.remove('entry-view');
+        document.querySelector('#gallery-entry').close();
+        for (const child of viewer.children) {
+          if (child !== dialog && child.id !== 'language-switch') child.style.display = 'none';
+        }
+        const [{ mountGuestbook }, { mountLanguageSwitch, translate, onLanguageChange }] = await Promise.all([
+          import('./guestbook.js?v=shared-guestbook-2'), import('./i18n.js'),
+        ]);
+        const { show } = mountGuestbook();
+        const back = document.querySelector('#guestbook-close');
+        const label = () => back.setAttribute('aria-label', translate('Return to entrance →'));
+        onLanguageChange(label);
+        label();
+        mountLanguageSwitch();
+        show();
+        dialog.addEventListener('close', () => { location.href = './'; });
+      } else {
+        await import('./viewer.js?v=shared-guestbook-4');
+      }
+    </script>
 </body>
 </html>
 

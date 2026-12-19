@@ -80,7 +80,7 @@ function loadChallenge() {
   return challengeScript;
 }
 
-export function mountGuestbook({ onOpen }) {
+export function mountGuestbook({ onOpen } = {}) {
   for (const [english, chinese] of Object.entries(copy)) registerTranslations(english, chinese);
   const dialog = document.querySelector('#guestbook');
   const openButton = document.querySelector('#guestbook-open');
@@ -200,12 +200,14 @@ export function mountGuestbook({ onOpen }) {
       if (dialog.open) void mountChallenge();
     }
   });
-  openButton.addEventListener('click', () => {
-    onOpen();
+  function show() {
+    if (dialog.open) return;
+    onOpen?.();
     dialog.showModal();
     void loadEntries();
     void mountChallenge();
-  });
+  }
+  openButton.addEventListener('click', show);
   document.querySelector('#guestbook-close').addEventListener('click', () => dialog.close());
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -247,5 +249,5 @@ export function mountGuestbook({ onOpen }) {
     }
   });
 
-  return { get open() { return dialog.open; } };
+  return { show, get open() { return dialog.open; } };
 }
