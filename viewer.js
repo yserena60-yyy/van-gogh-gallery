@@ -323,11 +323,19 @@ function labelFor(slot, entry, height) {
 }
 
 async function loadPaintingTexture(entry) {
-  const texture = await new THREE.TextureLoader().loadAsync(entry.image);
+  const texture = await loadTexture(entry.image);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.flipY = false;
   texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
   return texture;
+}
+
+async function loadTexture(path) {
+  try {
+    return await new THREE.TextureLoader().loadAsync(path);
+  } catch (cause) {
+    throw new Error(`Could not load ${path}`, { cause });
+  }
 }
 
 function sizeArtworkMount(slot, entry, texture, baseline) {
@@ -2203,8 +2211,8 @@ async function loadGallery() {
   }
   updateCameraFraming();
   const gltf = await new GLTFLoader().loadAsync(`./assets/gallery_v30.glb?v=${layoutRevision}`, (event) => {
-    if (event.total) loadProgress.textContent = `${Math.floor((event.loaded / event.total) * 100)}%`;
-  });
+    if (event.total) loadProgress.textContent = `${Math.min(100, Math.floor((event.loaded / event.total) * 100))}%`;
+  }).catch((cause) => { throw new Error('Could not load the exhibition model', { cause }); });
   const curatedSlots = new Set(Object.entries(metadata).filter(([, entry]) => entry.image).map(([slot]) => slot));
   gltf.scene.traverse((object) => {
     if (object.isMesh) {
@@ -2242,16 +2250,18 @@ async function loadGallery() {
   await Promise.all(Object.entries(metadata).filter(([, entry]) => entry.image).map(async ([slot, entry]) => {
     const object = artworkMeshes.get(slot);
     if (!object) throw new Error(`Could not find artwork position ${slot}`);
-    const texture = await new THREE.TextureLoader().loadAsync(entry.image);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.flipY = false;
+    // The first wall set is already painted in the model. Fetch a replacement
+    // only if the collection data points to a different image.
+    const embedded = object.userData.image_asset === entry.image ? object.material.map : null;
+    const texture = embedded ?? await loadPaintingTexture(entry);
     texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
     texture.needsUpdate = true;
     object.material = new THREE.MeshBasicMaterial({ map: texture, side: THREE.FrontSide, toneMapped: false });
     sizeArtworkMount(slot, entry, texture, true);
   }));
   scene.add(gltf.scene);
-  const narrative = await new GLTFLoader().loadAsync(storyData.model);
+  const narrative = await new GLTFLoader().loadAsync(storyData.model)
+    .catch((cause) => { throw new Error('Could not load the early-life exhibit model', { cause }); });
   let storySurface = null;
   narrative.scene.traverse((object) => {
     if (!object.isMesh) return;
@@ -2259,7 +2269,7 @@ async function loadGallery() {
     if (object.userData.story_exhibit === storyData.id) storySurface = object;
   });
   if (!storySurface) throw new Error('The London story display is missing');
-  const storyTexture = await new THREE.TextureLoader().loadAsync(storyData.poster);
+  const storyTexture = await loadTexture(storyData.poster);
   storyTexture.colorSpace = THREE.SRGBColorSpace;
   storyTexture.flipY = false;
   storyTexture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
@@ -2433,7 +2443,9 @@ render();
 loadGallery().catch((cause) => {
   entry.fail();
   loading.hidden = true;
-  error.textContent = `Gallery could not load: ${cause.message}. Start with npm start rather than opening this HTML file directly.`;
+  error.textContent = location.protocol === 'file:'
+    ? 'Start with npm start rather than opening this HTML file directly.'
+    : `Gallery could not load. ${cause?.message ?? 'A gallery resource did not load.'} Please refresh to try again.`;
   error.hidden = false;
   console.error(cause);
 });
