@@ -13,10 +13,10 @@ const copy = {
   'Nickname (optional)': '昵称（选填）',
   'Your reflection': '你的感想',
   'Save reflection': '保存留言',
-  'Submit for review': '提交审核',
+  'Submit reflection': '提交留言',
   'Recent reflections': '最近的留言',
   'Preview: reflections are saved only in this browser.': '预览版：留言只保存在当前浏览器。',
-  'Approved reflections are visible to everyone. Please don’t include private information.': '审核通过的留言会公开展示。请勿填写私人信息。',
+  'Reflections may be checked by OpenAI and displayed publicly after review. Please don’t include private information.': '留言可能由 OpenAI 自动审核，通过后会公开展示。请勿填写私人信息。',
   'Anonymous visitor': '匿名观众',
   'No reflections yet.': '还没有留言。',
   'Loading reflections…': '正在加载留言…',
@@ -26,6 +26,7 @@ const copy = {
   'Verification could not load. Reopen the guestbook to try again.': '暂时无法加载验证。请重新打开留言板再试。',
   'Saved in this browser.': '已保存在当前浏览器。',
   'Thank you. Your reflection is awaiting review.': '谢谢你的留言。审核通过后会公开显示。',
+  'Thank you. Your reflection is now public.': '谢谢你的留言。它已公开展示。',
   'Could not save your reflection. Your draft is still here.': '暂时无法保存留言，草稿仍在。',
   'Translate': '翻译',
   'Translating…': '正在翻译…',
@@ -47,7 +48,7 @@ function readLocal() {
 }
 
 function api(method = 'GET', payload) {
-  const options = { method, cache: 'no-store', signal: AbortSignal.timeout(12000) };
+  const options = { method, cache: 'no-store', signal: AbortSignal.timeout(method === 'POST' ? 18000 : 12000) };
   if (payload) {
     options.headers = { 'Content-Type': 'application/json' };
     options.body = JSON.stringify(payload);
@@ -98,9 +99,9 @@ export function mountGuestbook({ onOpen } = {}) {
   const translations = new Map();
 
   document.querySelector('#guestbook-notice').textContent = shared
-    ? 'Approved reflections are visible to everyone. Please don’t include private information.'
+    ? 'Reflections may be checked by OpenAI and displayed publicly after review. Please don’t include private information.'
     : 'Preview: reflections are saved only in this browser.';
-  submit.textContent = shared ? 'Submit for review' : 'Save reflection';
+  submit.textContent = shared ? 'Submit reflection' : 'Save reflection';
   openButton.hidden = false;
 
   function renderEntries() {
@@ -219,8 +220,11 @@ export function mountGuestbook({ onOpen } = {}) {
     feedback.textContent = '';
     try {
       if (shared) {
-        await api('POST', { ...reflection, token: challengeToken });
-        feedback.textContent = 'Thank you. Your reflection is awaiting review.';
+        const { status } = await api('POST', { ...reflection, token: challengeToken });
+        feedback.textContent = status === 'published'
+          ? 'Thank you. Your reflection is now public.'
+          : 'Thank you. Your reflection is awaiting review.';
+        if (status === 'published') void loadEntries();
       } else {
         const { detectAll } = await import('tinyld/light');
         reflection.language = detectGuestbookLanguage(body, detectAll);

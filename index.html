@@ -638,7 +638,7 @@
           if (child !== dialog && child.id !== 'language-switch') child.style.display = 'none';
         }
         const [{ mountGuestbook }, { mountLanguageSwitch, translate, onLanguageChange }] = await Promise.all([
-          import('./guestbook.js?v=shared-guestbook-3'), import('./i18n.js'),
+          import('./guestbook.js?v=shared-guestbook-4'), import('./i18n.js'),
         ]);
         const { show } = mountGuestbook();
         const back = document.querySelector('#guestbook-close');
@@ -649,7 +649,7 @@
         show();
         dialog.addEventListener('close', () => { location.href = './'; });
       } else {
-        await import('./viewer.js?v=shared-guestbook-5');
+        await import('./viewer.js?v=shared-guestbook-6');
       }
     </script>
 </body>

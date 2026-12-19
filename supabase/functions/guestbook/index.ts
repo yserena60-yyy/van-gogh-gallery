@@ -1,10 +1,12 @@
 import { detectAll } from 'npm:tinyld@1.3.4/light';
 import { detectGuestbookLanguage } from '../_shared/guestbook-language.js';
+import { canPublishReflection } from './moderation.ts';
 
 const origins = new Set((Deno.env.get('GUESTBOOK_ORIGINS') ?? '').split(',').map((origin) => origin.trim()).filter(Boolean));
 const supabaseUrl = Deno.env.get('SUPABASE_URL');
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 const turnstileSecret = Deno.env.get('TURNSTILE_SECRET_KEY');
+const moderationKey = Deno.env.get('OPENAI_API_KEY')?.trim();
 const table = `${supabaseUrl}/rest/v1/guestbook_reflections`;
 
 async function readSubmission(request: Request) {
@@ -81,13 +83,14 @@ Deno.serve(async (request) => {
       return reply(403, { error: 'verification_failed' });
     }
 
+    const approved = await canPublishReflection(nickname, body, moderationKey);
     const saved = await fetch(table, {
       method: 'POST',
       headers: { ...dbHeaders, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify({ nickname, body, language: detectGuestbookLanguage(body, detectAll), approved: false }),
+      body: JSON.stringify({ nickname, body, language: detectGuestbookLanguage(body, detectAll), approved }),
       signal: AbortSignal.timeout(4500),
     });
-    return saved.ok ? reply(201, { status: 'pending' }) : reply(502, { error: 'write_failed' });
+    return saved.ok ? reply(201, { status: approved ? 'published' : 'pending' }) : reply(502, { error: 'write_failed' });
   } catch {
     return reply(502, { error: 'guestbook_unavailable' });
   }
