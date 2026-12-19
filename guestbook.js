@@ -7,6 +7,11 @@ const languages = ['en', 'zh', 'und'];
 const limit = 20;
 const copy = {
   'Leave a reflection': '留下一句感想',
+  'Leave a reflection →': '留下一句感想 →',
+  'Read visitor reflections': '阅读观众留言',
+  'Published reflections': '已公开的留言',
+  'Load more reflections': '查看更多留言',
+  'Post anonymously': '匿名留言',
   'Close guestbook': '关闭留言板',
   'Visitor Reflections': '观众留言',
   'What stays with you from Vincent’s life?': '文森特的一生，有什么留在了你心里？',
@@ -14,7 +19,6 @@ const copy = {
   'Your reflection': '你的感想',
   'Save reflection': '保存留言',
   'Submit reflection': '提交留言',
-  'Recent reflections': '最近的留言',
   'Preview: reflections are saved only in this browser.': '预览版：留言只保存在当前浏览器。',
   'Reflections may be checked by OpenAI and displayed publicly after review. Please don’t include private information.': '留言可能由 OpenAI 自动审核，通过后会公开展示。请勿填写私人信息。',
   'Anonymous visitor': '匿名观众',
@@ -47,13 +51,15 @@ function readLocal() {
   return Array.isArray(entries) ? entries : [];
 }
 
-function api(method = 'GET', payload) {
+function api(method = 'GET', payload, cursor) {
   const options = { method, cache: 'no-store', signal: AbortSignal.timeout(method === 'POST' ? 18000 : 12000) };
   if (payload) {
     options.headers = { 'Content-Type': 'application/json' };
     options.body = JSON.stringify(payload);
   }
-  return fetch(guestbookConfig.endpoint, options).then((response) => {
+  const url = new URL(guestbookConfig.endpoint);
+  if (cursor) url.searchParams.set('before', cursor);
+  return fetch(url, options).then((response) => {
     if (!response.ok) throw new Error('Guestbook request failed');
     return response.json();
   });
@@ -78,23 +84,30 @@ function loadChallenge() {
   return challengeScript;
 }
 
-export function mountGuestbook({ onOpen } = {}) {
+export function mountGuestbook({ onOpen, onReturn } = {}) {
   for (const [english, chinese] of Object.entries(copy)) registerTranslations(english, chinese);
   const dialog = document.querySelector('#guestbook');
-  const openButton = document.querySelector('#guestbook-open');
+  const scroll = document.querySelector('.guestbook-scroll');
+  const switchButton = document.querySelector('#guestbook-switch');
+  const returnButton = document.querySelector('#guestbook-return');
   const form = document.querySelector('#guestbook-form');
   const name = document.querySelector('#guestbook-name');
+  const anonymous = document.querySelector('#guestbook-anonymous');
   const message = document.querySelector('#guestbook-message');
   const submit = document.querySelector('#guestbook-submit');
   const feedback = document.querySelector('#guestbook-feedback');
   const list = document.querySelector('#guestbook-messages');
+  const listPanel = document.querySelector('#guestbook-list');
+  const listTitle = document.querySelector('#guestbook-messages-title');
   const listStatus = document.querySelector('#guestbook-list-status');
+  const more = document.querySelector('#guestbook-more');
   const challenge = document.querySelector('#guestbook-challenge');
   const shared = Boolean(guestbookConfig.endpoint && guestbookConfig.turnstileSiteKey);
   let entries = [];
   let widgetId;
   let challengeToken;
   let listVersion = 0;
+  let nextPage = null;
   let saving = false;
   const translations = new Map();
 
@@ -102,7 +115,7 @@ export function mountGuestbook({ onOpen } = {}) {
     ? 'Reflections may be checked by OpenAI and displayed publicly after review. Please don’t include private information.'
     : 'Preview: reflections are saved only in this browser.';
   submit.textContent = shared ? 'Submit reflection' : 'Save reflection';
-  openButton.hidden = false;
+  returnButton.hidden = !onReturn;
 
   function renderEntries() {
     const target = currentLanguage();
@@ -151,17 +164,39 @@ export function mountGuestbook({ onOpen } = {}) {
     }));
   }
 
-  async function loadEntries() {
+  async function loadEntries({ append = false } = {}) {
+    const cursor = append ? nextPage : null;
+    if (append && cursor === null) return;
     const version = ++listVersion;
+    more.disabled = true;
+    if (!append) {
+      entries = [];
+      nextPage = null;
+      more.hidden = true;
+      renderEntries();
+    }
     listStatus.textContent = 'Loading reflections…';
     try {
-      const data = shared ? (await api()).entries : readLocal();
+      const offset = cursor ?? 0;
+      const local = shared ? null : readLocal();
+      const page = shared ? await api('GET', undefined, cursor) : {
+        entries: local.slice(offset, offset + limit),
+        nextCursor: local.length > offset + limit ? offset + limit : null,
+      };
       if (version !== listVersion) return;
-      entries = data.filter((entry) => typeof entry?.body === 'string' && languages.includes(entry.language)).slice(0, limit);
+      const notes = page.entries.filter((entry) => typeof entry?.body === 'string' && languages.includes(entry.language));
+      entries = append ? [...entries, ...notes] : notes;
+      nextPage = page.nextCursor ?? null;
       renderEntries();
       listStatus.textContent = entries.length ? '' : 'No reflections yet.';
+      if (append && nextPage === null && document.activeElement === more) {
+        listTitle.focus({ preventScroll: true });
+      }
+      more.hidden = nextPage === null;
     } catch {
       if (version === listVersion) listStatus.textContent = 'Could not load reflections. Reopen the guestbook to try again.';
+    } finally {
+      if (version === listVersion) more.disabled = false;
     }
   }
 
@@ -170,7 +205,7 @@ export function mountGuestbook({ onOpen } = {}) {
     challenge.hidden = false;
     try {
       await loadChallenge();
-      if (!dialog.open || widgetId !== undefined) return;
+      if (!dialog.open || form.hidden || widgetId !== undefined) return;
       widgetId = globalThis.turnstile.render(challenge, {
         sitekey: guestbookConfig.turnstileSiteKey,
         action: 'guestbook',
@@ -190,21 +225,46 @@ export function mountGuestbook({ onOpen } = {}) {
       globalThis.turnstile.remove(widgetId);
       widgetId = undefined;
       challengeToken = undefined;
-      if (dialog.open) void mountChallenge();
+      if (dialog.open && !form.hidden) void mountChallenge();
     }
   });
-  function show() {
+  function setMode(mode, { preserveFeedback = false } = {}) {
+    const writing = mode === 'write';
+    dialog.dataset.mode = writing ? 'write' : 'read';
+    form.hidden = !writing;
+    listPanel.hidden = writing;
+    if (!preserveFeedback) feedback.textContent = '';
+    switchButton.textContent = writing ? 'Read visitor reflections' : 'Leave a reflection →';
+    scroll.scrollTop = 0;
+    if (writing) {
+      message.focus({ preventScroll: true });
+      void mountChallenge();
+    } else {
+      listTitle.focus({ preventScroll: true });
+      void loadEntries();
+    }
+  }
+  function syncAnonymous() {
+    name.closest('label').hidden = anonymous.checked;
+    name.disabled = anonymous.checked || saving;
+  }
+  function show(mode = 'read') {
     if (dialog.open) return;
     onOpen?.();
     dialog.showModal();
-    void loadEntries();
-    void mountChallenge();
+    syncAnonymous();
+    setMode(mode);
   }
-  openButton.addEventListener('click', show);
+  document.querySelector('#guestbook-open').addEventListener('click', () => show('write'));
+  document.querySelector('#guestbook-read').addEventListener('click', () => show());
+  switchButton.addEventListener('click', () => setMode(form.hidden ? 'write' : 'read'));
+  more.addEventListener('click', () => { void loadEntries({ append: true }); });
+  anonymous.addEventListener('change', syncAnonymous);
+  returnButton.addEventListener('click', () => { dialog.close(); onReturn?.(); });
   document.querySelector('#guestbook-close').addEventListener('click', () => dialog.close());
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || form.hidden) return;
     const body = message.value.trim();
     if (!body) {
       feedback.textContent = 'Write a reflection before submitting.';
@@ -214,25 +274,25 @@ export function mountGuestbook({ onOpen } = {}) {
       feedback.textContent = 'Complete the verification before submitting.';
       return;
     }
-    const reflection = { nickname: name.value.trim(), body };
+    const reflection = { nickname: anonymous.checked ? '' : name.value.trim(), body };
     saving = true;
-    for (const control of [submit, message, name]) control.disabled = true;
+    for (const control of [submit, message, anonymous, switchButton]) control.disabled = true;
+    syncAnonymous();
     feedback.textContent = '';
     try {
       if (shared) {
-        const { status } = await api('POST', { ...reflection, token: challengeToken });
+        const { status } = await api('POST', { ...reflection, anonymous: anonymous.checked, token: challengeToken });
         feedback.textContent = status === 'published'
           ? 'Thank you. Your reflection is now public.'
           : 'Thank you. Your reflection is awaiting review.';
-        if (status === 'published') void loadEntries();
       } else {
         const { detectAll } = await import('tinyld/light');
         reflection.language = detectGuestbookLanguage(body, detectAll);
-        localStorage.setItem(storageKey, JSON.stringify([reflection, ...readLocal()].slice(0, limit)));
+        localStorage.setItem(storageKey, JSON.stringify([reflection, ...readLocal()]));
         feedback.textContent = 'Saved in this browser.';
-        void loadEntries();
       }
       form.reset();
+      setMode('read', { preserveFeedback: true });
     } catch {
       feedback.textContent = 'Could not save your reflection. Your draft is still here.';
     } finally {
@@ -240,8 +300,9 @@ export function mountGuestbook({ onOpen } = {}) {
         challengeToken = undefined;
         globalThis.turnstile.reset(widgetId);
       }
-      for (const control of [submit, message, name]) control.disabled = false;
       saving = false;
+      for (const control of [submit, message, anonymous, switchButton]) control.disabled = false;
+      syncAnonymous();
     }
   });
 

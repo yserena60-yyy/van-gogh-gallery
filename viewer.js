@@ -8,7 +8,7 @@ import { createGalleryEntry } from './gallery-entry.js?v=2026-10-08-immediate-en
 import { createGalleryMusic } from './gallery-music.js?v=2026-10-07-music-volume';
 import { createOpeningFilm } from './opening-film.js?v=2026-10-06-film-tour-choices';
 import { createVisitGuide } from './visit-guide.js?v=2026-10-08-direct-afterlife';
-import { createHallTexts, validateHallTexts, wallTextPose } from './hall-texts.js?v=2026-10-07-forward-afterlife';
+import { createHallTexts, validateHallTexts, wallTextPose } from './hall-texts.js?v=closing-reflections';
 import { afterlifePose, createAfterlifeExhibit, validateAfterlife } from './afterlife.js?v=2026-10-07-forward-afterlife';
 import { artworkDate, createArtworkCards } from './artwork-cards.js?v=2026-10-05-yellow-house-story';
 import { createYellowHouseStory } from './yellow-house.js?v=2026-10-07-crisis-accounts';
@@ -16,7 +16,7 @@ import { validateYellowHouse, yellowHouseConnection } from './yellow-house-data.
 import { validateAuvers } from './auvers-data.js';
 import { mountLanguageSwitch, onLanguageChange, registerExhibitionTranslations, translate } from './i18n.js';
 import { prepareGalleryRendering } from './render-preparation.js?v=2026-10-06-first-hall-flow';
-import { mountGuestbook } from './guestbook.js?v=shared-guestbook-4';
+import { mountGuestbook } from './guestbook.js?v=shared-guestbook-5';
 
 const viewer = document.querySelector('#viewer');
 const loading = document.querySelector('#loading');
@@ -65,9 +65,11 @@ const afterlifeControls = document.querySelector('#afterlife-stop-controls');
 const departureControls = document.querySelector('#departure-controls');
 const afterlifeInvitation = document.querySelector('#afterlife-invitation');
 const guestbook = mountGuestbook({
+  onReturn: returnToEntrance,
   onOpen() {
     pauseTour();
     stopDolly();
+    hideCard();
     keys.clear();
   },
 });
@@ -514,7 +516,7 @@ function browseCollection(direction) {
     const entry = hallTextStation;
     if (entry.readerId === 'auvers:final-days') return direction > 0 ? guideToAfterlife() : showCollectionWork(workOrder.at(-1));
     if (entry.id === 'arrival') return direction > 0 ? returnToOpeningFilm() : undefined;
-    if (entry.id === 'departure') return direction < 0 ? guideToAfterlife(afterlife.stories.at(-1).id) : returnToEntrance();
+    if (entry.id === 'departure') return direction < 0 ? guideToAfterlife(afterlife.stories.at(-1).id) : guestbook.show();
     if (entry.id === '08') return direction > 0 ? guideToAfterlife() : showCollectionWork(workOrder.at(-1));
     const hall = collection.halls.find((item) => item.id === entry.id);
     const firstIndex = workOrder.indexOf(hall.pages[0][0]);
@@ -605,7 +607,7 @@ function guideToHallText(entry) {
   guidePosition.textContent = entry.readerId === 'auvers:final-days' ? 'The Final Days · Reading Station' : entry.kind === 'hall' ? `Hall ${entry.id} · ${entry.title} · Introduction` : entry.label;
   previousArtwork.disabled = entry.id === 'arrival';
   nextArtwork.disabled = false;
-  nextArtwork.textContent = entry.id === 'departure' ? 'Return to entrance →' : entry.id === '08' || entry.readerId === 'auvers:final-days' ? 'Explore Afterlife →' : entry.id === '01' ? 'Searching for a Place →' : entry.id === 'arrival' ? 'Opening film →' : 'View the artworks →';
+  nextArtwork.textContent = entry.id === 'departure' ? 'Read visitor reflections' : entry.id === '08' || entry.readerId === 'auvers:final-days' ? 'Explore Afterlife →' : entry.id === '01' ? 'Searching for a Place →' : entry.id === 'arrival' ? 'Opening film →' : 'View the artworks →';
   updateTimeline();
   updateWallControls();
   updateFilmControls();
@@ -821,7 +823,6 @@ document.querySelector('#afterlife-dismiss').addEventListener('click', () => { a
 document.querySelector('#afterlife-read').addEventListener('click', () => afterlife.open(afterlifeStation));
 document.querySelector('#afterlife-wall-sources').addEventListener('click', () => afterlife.open(afterlifeStation, { showSources: true }));
 document.querySelector('#afterlife-wall-exit').addEventListener('click', () => guideToHallText(hallTexts.entry('departure')));
-document.querySelector('#departure-return').addEventListener('click', returnToEntrance);
 
 async function restoreHighlights() {
   if (wallBusy) return false;
@@ -1744,6 +1745,7 @@ function finishPointer(event, cancelled = false) {
   }
   if (cancelled) stopDolly();
   if (openSlot === 'film:opening') openingFilm?.open();
+  else if (openSlot === 'intro:departure' && galleryReady) guestbook.show();
   else if (openSlot?.startsWith('intro:')) hallTexts?.open(openSlot.slice(6));
   else if (openSlot?.startsWith('story:')) story.open();
   else if (openSlot === 'afterlife:overview') guideToAfterlife();
@@ -2375,7 +2377,7 @@ async function loadGallery() {
     onStory: (id) => yellowHouse.open(id),
     onAfterlife: () => afterlife.open('overview'),
     onContinueAfterlife: () => guideToAfterlife(),
-    onReturn: returnToEntrance,
+    onGuestbook: () => guestbook.show(),
     onArtwork: (id, returnToStory) => showCollectionWork(id, true, { returnToStory }),
     onOpen() {
       visitGuide.recordAction('introduction');

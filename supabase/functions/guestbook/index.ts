@@ -8,6 +8,18 @@ const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 const turnstileSecret = Deno.env.get('TURNSTILE_SECRET_KEY');
 const moderationKey = Deno.env.get('OPENAI_API_KEY')?.trim();
 const table = `${supabaseUrl}/rest/v1/guestbook_reflections`;
+const pageSize = 20;
+
+type PublicReflection = { id: string; created_at: string; nickname: string; body: string; language: string };
+
+function parseCursor(cursor: string) {
+  const [time, id, extra] = cursor.split('|');
+  if (extra !== undefined
+    || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(time)
+    || !Number.isFinite(Date.parse(time))
+    || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id ?? '')) return null;
+  return { time, id };
+}
 
 async function readSubmission(request: Request) {
   const reader = request.body?.pipeThrough(new TextDecoderStream()).getReader();
@@ -50,12 +62,31 @@ Deno.serve(async (request) => {
 
   try {
     if (request.method === 'GET') {
-      const response = await fetch(`${table}?select=nickname,body,language&approved=eq.true&order=created_at.desc&limit=20`, {
+      const requestCursor = new URL(request.url).searchParams.get('before');
+      const query = new URLSearchParams({
+        select: 'id,created_at,nickname,body,language',
+        approved: 'eq.true',
+        order: 'created_at.desc,id.desc',
+        limit: String(pageSize + 1),
+      });
+      if (requestCursor !== null) {
+        const cursor = parseCursor(requestCursor);
+        if (!cursor) return reply(400, { error: 'invalid_cursor' });
+        const { time, id } = cursor;
+        query.set('or', `(created_at.lt."${time}",and(created_at.eq."${time}",id.lt.${id}))`);
+      }
+      const response = await fetch(`${table}?${query}`, {
         headers: dbHeaders,
         signal: AbortSignal.timeout(4500),
       });
       if (!response.ok) return reply(502, { error: 'read_failed' });
-      return reply(200, { entries: await response.json() });
+      const rows: PublicReflection[] = await response.json();
+      const page = rows.slice(0, pageSize);
+      const last = page.at(-1);
+      return reply(200, {
+        entries: page.map(({ nickname, body, language }) => ({ nickname, body, language })),
+        nextCursor: rows.length > pageSize && last ? `${last.created_at}|${last.id}` : null,
+      });
     }
     if (request.method !== 'POST') return reply(405, { error: 'method_not_allowed' });
     if (!turnstileSecret) return reply(503, { error: 'submissions_not_configured' });
@@ -64,7 +95,7 @@ Deno.serve(async (request) => {
     }
 
     const submission = await readSubmission(request);
-    const nickname = typeof submission?.nickname === 'string' ? submission.nickname.trim() : '';
+    const nickname = submission?.anonymous !== true && typeof submission?.nickname === 'string' ? submission.nickname.trim() : '';
     const body = typeof submission?.body === 'string' ? submission.body.trim() : '';
     const token = submission?.token;
     if (!body || body.length > 400 || nickname.length > 32

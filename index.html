@@ -32,8 +32,8 @@
       .entry-skip { bottom: max(24px, env(safe-area-inset-bottom)); }
     }
   </style>
-  <link rel="stylesheet" href="./style.css?v=guestbook-2" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="./style.css?v=guestbook-2"></noscript>
+  <link rel="stylesheet" href="./style.css?v=guestbook-3" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="./style.css?v=guestbook-3"></noscript>
   <script type="importmap">
     {
       "imports": {
@@ -189,8 +189,8 @@
       <span class="eyebrow">AS YOU LEAVE</span>
       <strong>Carry his story with you.</strong>
       <div>
-        <button id="guestbook-open" type="button" aria-haspopup="dialog" aria-controls="guestbook" hidden>Leave a reflection</button>
-        <button id="departure-return" type="button">Return to entrance →</button>
+        <button id="guestbook-read" type="button" aria-haspopup="dialog" aria-controls="guestbook">Read visitor reflections</button>
+        <button id="guestbook-open" type="button" aria-haspopup="dialog" aria-controls="guestbook">Leave a reflection →</button>
       </div>
     </section>
     <dialog id="guestbook" class="guestbook" aria-labelledby="guestbook-title">
@@ -201,18 +201,24 @@
         <p>What stays with you from Vincent’s life?</p>
       </header>
       <div class="guestbook-scroll">
-        <form id="guestbook-form">
+        <div class="guestbook-actions">
+          <button id="guestbook-switch" type="button" aria-controls="guestbook-form guestbook-list">Leave a reflection →</button>
+        </div>
+        <p id="guestbook-feedback" role="status"></p>
+        <form id="guestbook-form" hidden>
           <p id="guestbook-notice"></p>
+          <label class="guestbook-anonymous"><input id="guestbook-anonymous" type="checkbox"> Post anonymously</label>
           <label class="guestbook-nickname">Nickname (optional)<input id="guestbook-name" maxlength="32" autocomplete="off"></label>
           <label>Your reflection<textarea id="guestbook-message" required maxlength="400" rows="4"></textarea></label>
           <div id="guestbook-challenge" hidden></div>
           <button id="guestbook-submit" type="submit">Save reflection</button>
-          <p id="guestbook-feedback" role="status"></p>
         </form>
-        <section aria-labelledby="guestbook-messages-title">
-          <h3 id="guestbook-messages-title">Recent reflections</h3>
+        <section id="guestbook-list" aria-labelledby="guestbook-messages-title">
+          <h3 id="guestbook-messages-title" tabindex="-1">Published reflections</h3>
           <p id="guestbook-list-status" role="status"></p>
           <ul id="guestbook-messages"></ul>
+          <button id="guestbook-more" type="button" hidden>Load more reflections</button>
+          <button id="guestbook-return" type="button" hidden>Return to entrance →</button>
         </section>
       </div>
     </dialog>
@@ -403,7 +409,7 @@
         <button id="hall-reader-back" type="button">Back to gallery</button>
         <button id="hall-reader-story" type="button" hidden>A Room for Gauguin →</button>
         <button id="hall-reader-afterlife" type="button" hidden>Continue to Afterlife →</button>
-        <button id="hall-reader-return" type="button" hidden>Return to entrance →</button>
+        <button id="hall-reader-guestbook" type="button" hidden>Read visitor reflections</button>
         <button id="hall-reader-explore-auvers" type="button" hidden>Explore the Gallery →</button>
         <button id="hall-reader-final-days" type="button" hidden>The Final Days →</button>
         <button id="auvers-previous" type="button" hidden>Previous chapter</button>
@@ -638,7 +644,7 @@
           if (child !== dialog && child.id !== 'language-switch') child.style.display = 'none';
         }
         const [{ mountGuestbook }, { mountLanguageSwitch, translate, onLanguageChange }] = await Promise.all([
-          import('./guestbook.js?v=shared-guestbook-4'), import('./i18n.js'),
+          import('./guestbook.js?v=shared-guestbook-5'), import('./i18n.js'),
         ]);
         const { show } = mountGuestbook();
         const back = document.querySelector('#guestbook-close');
@@ -649,7 +655,7 @@
         show();
         dialog.addEventListener('close', () => { location.href = './'; });
       } else {
-        await import('./viewer.js?v=shared-guestbook-6');
+        await import('./viewer.js?v=shared-guestbook-7');
       }
     </script>
 </body>
