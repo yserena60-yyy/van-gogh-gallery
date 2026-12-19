@@ -338,6 +338,57 @@ async function loadTexture(path) {
   }
 }
 
+async function loadExhibitionModel() {
+  const loader = new GLTFLoader();
+  const parts = document.querySelector('meta[name="gallery-model-parts"]')?.content;
+  const progress = (loaded, total) => {
+    if (total) loadProgress.textContent = `${Math.min(100, Math.floor(loaded / total * 100))}%`;
+  };
+  if (!parts) {
+    return loader.loadAsync(`./assets/gallery_v30.glb?v=${layoutRevision}`, (event) => progress(event.loaded, event.total));
+  }
+  const url = (file) => `./${parts}${file}?v=${layoutRevision}`;
+  const response = await fetch(url('index.json'), { signal: AbortSignal.timeout(12000) });
+  if (!response.ok) throw new Error('Could not read the exhibition model index');
+  const { size, partSize } = await response.json();
+  if (!Number.isSafeInteger(size) || size < 20 || size > 200 * 1024 * 1024
+    || partSize !== 4 * 1024 * 1024) throw new Error('Invalid exhibition model index');
+  const model = new Uint8Array(size);
+  const count = Math.ceil(size / partSize);
+  let next = 0;
+  let loaded = 0;
+  let failed = false;
+  async function downloadParts() {
+    while (!failed && next < count) {
+      const index = next++;
+      const offset = index * partSize;
+      const length = Math.min(partSize, size - offset);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const part = await fetch(url(`${index}.bin`), {
+            signal: AbortSignal.timeout(30000),
+            cache: attempt ? 'reload' : 'default',
+          });
+          if (!part.ok) throw new Error(`HTTP ${part.status}`);
+          const bytes = new Uint8Array(await part.arrayBuffer());
+          if (bytes.length !== length) throw new Error('Model part is incomplete');
+          model.set(bytes, offset);
+          loaded += length;
+          progress(loaded, size);
+          break;
+        } catch (cause) {
+          if (attempt === 2) {
+            failed = true;
+            throw new Error(`Could not download exhibition model part ${index + 1} of ${count}`, { cause });
+          }
+        }
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, downloadParts));
+  return loader.parseAsync(model.buffer, './assets/');
+}
+
 function sizeArtworkMount(slot, entry, texture, baseline) {
   const object = artworkMeshes.get(slot);
   const base = orderedRoute.artworks.find((artwork) => artwork.slot === slot);
@@ -2210,9 +2261,8 @@ async function loadGallery() {
     hall.pages[0].forEach((id, index) => { metadata[hall.slots[index]] = { ...collection.works[id], collectionId: id }; });
   }
   updateCameraFraming();
-  const gltf = await new GLTFLoader().loadAsync(`./assets/gallery_v30.glb?v=${layoutRevision}`, (event) => {
-    if (event.total) loadProgress.textContent = `${Math.min(100, Math.floor((event.loaded / event.total) * 100))}%`;
-  }).catch((cause) => { throw new Error('Could not load the exhibition model', { cause }); });
+  const gltf = await loadExhibitionModel()
+    .catch((cause) => { throw new Error('Could not load the exhibition model.', { cause }); });
   const curatedSlots = new Set(Object.entries(metadata).filter(([, entry]) => entry.image).map(([slot]) => slot));
   gltf.scene.traverse((object) => {
     if (object.isMesh) {

@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, open, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateCollection } from './collection.js';
@@ -136,7 +136,8 @@ for (const image of images) {
 }
 
 const html = await readFile(path.join(root, 'index.html'), 'utf8');
-const productionHtml = html.replaceAll('./node_modules/three/', './vendor/three/');
+const productionHtml = html.replaceAll('./node_modules/three/', './vendor/three/')
+  .replace('<meta charset="utf-8">', '<meta charset="utf-8">\n  <meta name="gallery-model-parts" content="assets/model-parts/">');
 if (productionHtml === html || productionHtml.includes('./node_modules/')) {
   throw new Error('The production import map could not be generated.');
 }
@@ -175,6 +176,32 @@ for (const copy of copies) {
 await writeFile(path.join(destination, 'index.html'), productionHtml);
 await writeFile(path.join(destination, '.nojekyll'), '');
 
+// Short independent downloads can be retried without restarting the whole model.
+const modelDirectory = path.join(destination, 'assets', 'model-parts');
+await mkdir(modelDirectory, { recursive: true });
+const model = await open(path.join(root, 'assets', 'gallery_v30.glb'), 'r');
+let modelPartFiles = 1;
+try {
+  const { size } = await model.stat();
+  const partSize = 4 * 1024 * 1024;
+  for (let offset = 0; offset < size; offset += partSize) {
+    const bytes = Buffer.allocUnsafe(Math.min(partSize, size - offset));
+    let filled = 0;
+    while (filled < bytes.length) {
+      const { bytesRead } = await model.read(bytes, filled, bytes.length - filled, offset + filled);
+      if (!bytesRead) throw new Error('Unexpected end of the exhibition model');
+      filled += bytesRead;
+    }
+    await writeFile(path.join(modelDirectory, `${offset / partSize}.bin`), bytes);
+    modelPartFiles++;
+  }
+  const index = JSON.stringify({ size, partSize });
+  await writeFile(path.join(modelDirectory, 'index.json'), index);
+  totalBytes += size + Buffer.byteLength(index);
+} finally {
+  await model.close();
+}
+
 console.log(`Static gallery ready: ${destination}`);
 console.log(`Authored artwork cards: ${artworkCardCount} main labels, ${artworkChapterCount} story chapters and ${artworkSeriesChapterCount} optional series chapters, with details, looking prompts and source records.`);
 console.log(`Wall texts: ${wallTextCount - 1} physical reading locations, with the entrance reflection presented in the interactive opening.`);
@@ -182,4 +209,4 @@ console.log(`Auvers: ${auversCount.chapters} chapters, ${auversCount.dates} fina
 console.log(`Afterlife: ${afterlifeCount} physical archival cards, ${afterlife.sections.length} reading sections and ${afterlife.responses.length} digital responses, followed by a closing reflection and optional guestbook.`);
 console.log(`Yellow House: ${yellowHouseCount.chapters} chapters, ${yellowHouseCount.connections} artwork connections, ${yellowHouseCount.evidence} optional evidence comparisons and ${yellowHouseCount.sources} source records across Halls 04–06.`);
 console.log(`Early life: ${storyCounts.topics} topics, ${storyCounts.mainChapters} main chapters, ${storyCounts.chapters - storyCounts.mainChapters} optional branches, ${storyCounts.materials} materials and ${storyCounts.sources} credited source records.`);
-console.log(`${installedCount} installed works; ${Object.keys(artworks).length} highlight positions; ${images.length} images; ${copies.length + 2} files; ${(totalBytes / 1024 / 1024).toFixed(1)} MiB.`);
+console.log(`${installedCount} installed works; ${Object.keys(artworks).length} highlight positions; ${images.length} images; ${copies.length + 2 + modelPartFiles} files; ${(totalBytes / 1024 / 1024).toFixed(1)} MiB.`);
