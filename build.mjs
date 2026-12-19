@@ -61,6 +61,8 @@ const siteFiles = [
   'locale-zh-artwork-stories.js',
   'gallery-entry.js',
   'gallery-music.js',
+  'guestbook.js',
+  'guestbook-config.js',
   'data/music_credits.json',
   'assets/wildflowers-scott-buckley.mp3',
   'assets/a-kind-of-hope-scott-buckley.mp3',
@@ -177,7 +179,7 @@ console.log(`Static gallery ready: ${destination}`);
 console.log(`Authored artwork cards: ${artworkCardCount} main labels, ${artworkChapterCount} story chapters and ${artworkSeriesChapterCount} optional series chapters, with details, looking prompts and source records.`);
 console.log(`Wall texts: ${wallTextCount - 1} physical reading locations, with the entrance reflection presented in the interactive opening.`);
 console.log(`Auvers: ${auversCount.chapters} chapters, ${auversCount.dates} final-days dates, ${auversCount.accounts} attributed accounts and ${auversCount.sources} source records; an additional flush reading plaque in rear Hall 07.`);
-console.log(`Afterlife: ${afterlifeCount} physical archival cards, ${afterlife.sections.length} reading sections and ${afterlife.responses.length} digital responses in independent Hall 08, ending with a contemplative question and no visitor submission form.`);
+console.log(`Afterlife: ${afterlifeCount} physical archival cards, ${afterlife.sections.length} reading sections and ${afterlife.responses.length} digital responses, followed by a closing reflection and optional guestbook.`);
 console.log(`Yellow House: ${yellowHouseCount.chapters} chapters, ${yellowHouseCount.connections} artwork connections, ${yellowHouseCount.evidence} optional evidence comparisons and ${yellowHouseCount.sources} source records across Halls 04–06.`);
 console.log(`Early life: ${storyCounts.topics} topics, ${storyCounts.mainChapters} main chapters, ${storyCounts.chapters - storyCounts.mainChapters} optional branches, ${storyCounts.materials} materials and ${storyCounts.sources} credited source records.`);
 console.log(`${installedCount} installed works; ${Object.keys(artworks).length} highlight positions; ${images.length} images; ${copies.length + 2} files; ${(totalBytes / 1024 / 1024).toFixed(1)} MiB.`);

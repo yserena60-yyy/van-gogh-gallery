@@ -211,7 +211,7 @@ This repository does not imply that every included or linked item shares one lic
 
 ## Data and Privacy
 
-The exhibition does not require an account and does not provide a visitor message board.
+The exhibition does not require an account. At the closing reflection, visitors can open a bilingual guestbook. The [shared guestbook backend](supabase/README.md) publishes reflections after review. Local previews save notes only in the current browser. Supported browsers can translate English or Chinese messages on request while keeping the original visible.
 
 Browser preferences, such as language and sound settings, are stored locally where implemented. External source links lead to independently operated websites.
 

@@ -32,8 +32,8 @@
       .entry-skip { bottom: max(24px, env(safe-area-inset-bottom)); }
     }
   </style>
-  <link rel="stylesheet" href="./style.css?v=2026-10-08-immediate-entry" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="./style.css?v=2026-10-08-immediate-entry"></noscript>
+  <link rel="stylesheet" href="./style.css?v=guestbook-1" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="./style.css?v=guestbook-1"></noscript>
   <script type="importmap">
     {
       "imports": {
@@ -187,8 +187,43 @@
     <section id="departure-controls" class="afterlife-stop-controls departure-controls" aria-label="Exhibition exit" hidden>
       <span class="eyebrow">AS YOU LEAVE</span>
       <strong>Carry his story with you.</strong>
-      <div><button id="departure-return" type="button">Return to entrance →</button></div>
+      <div>
+        <button id="guestbook-open" type="button" aria-haspopup="dialog" aria-controls="guestbook" hidden>Leave a reflection</button>
+        <button id="departure-return" type="button">Return to entrance →</button>
+      </div>
     </section>
+    <dialog id="guestbook" class="guestbook" aria-labelledby="guestbook-title">
+      <header>
+        <span class="eyebrow">AS YOU LEAVE</span>
+        <button id="guestbook-close" type="button" aria-label="Close guestbook" autofocus>×</button>
+        <h2 id="guestbook-title">Visitor Reflections</h2>
+        <p>What stays with you from Vincent’s life?</p>
+      </header>
+      <div class="guestbook-scroll">
+        <form id="guestbook-form">
+          <p id="guestbook-notice"></p>
+          <div class="guestbook-fields">
+            <label>Nickname (optional)<input id="guestbook-name" maxlength="32" autocomplete="off"></label>
+            <label>Language of your message
+              <select id="guestbook-language">
+                <option value="en">English</option>
+                <option value="zh">Chinese</option>
+                <option value="und">Other</option>
+              </select>
+            </label>
+          </div>
+          <label>Your reflection<textarea id="guestbook-message" required maxlength="400" rows="4"></textarea></label>
+          <div id="guestbook-challenge" hidden></div>
+          <button id="guestbook-submit" type="submit">Save reflection</button>
+          <p id="guestbook-feedback" role="status"></p>
+        </form>
+        <section aria-labelledby="guestbook-messages-title">
+          <h3 id="guestbook-messages-title">Recent reflections</h3>
+          <p id="guestbook-list-status" role="status"></p>
+          <ul id="guestbook-messages"></ul>
+        </section>
+      </div>
+    </dialog>
     <section id="afterlife-invitation" class="afterlife-invitation" aria-label="Continue beyond the artworks" hidden>
       <span class="eyebrow">THE STORY CONTINUES · 1890 ONWARD</span>
       <strong>Who carried Vincent’s work forward?</strong>
@@ -601,7 +636,7 @@
     </dialog>
     <div id="error" role="alert" hidden></div>
   </main>
-    <script type="module" src="./viewer.js?v=2026-10-08-immediate-entry"></script>
+    <script type="module" src="./viewer.js?v=shared-guestbook-1"></script>
 </body>
 </html>
 

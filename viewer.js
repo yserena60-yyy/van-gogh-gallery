@@ -16,8 +16,7 @@ import { validateYellowHouse, yellowHouseConnection } from './yellow-house-data.
 import { validateAuvers } from './auvers-data.js';
 import { mountLanguageSwitch, onLanguageChange, registerExhibitionTranslations, translate } from './i18n.js';
 import { prepareGalleryRendering } from './render-preparation.js?v=2026-10-06-first-hall-flow';
-
-mountLanguageSwitch();
+import { mountGuestbook } from './guestbook.js?v=shared-guestbook-1';
 
 const viewer = document.querySelector('#viewer');
 const loading = document.querySelector('#loading');
@@ -65,6 +64,14 @@ const afterlifeButton = document.querySelector('#afterlife-go');
 const afterlifeControls = document.querySelector('#afterlife-stop-controls');
 const departureControls = document.querySelector('#departure-controls');
 const afterlifeInvitation = document.querySelector('#afterlife-invitation');
+const guestbook = mountGuestbook({
+  onOpen() {
+    pauseTour();
+    stopDolly();
+    keys.clear();
+  },
+});
+mountLanguageSwitch();
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
@@ -1855,6 +1862,7 @@ resetView.addEventListener('click', async () => {
 });
 
 window.addEventListener('keydown', (event) => {
+  if (guestbook.open) return;
   if (visitGuide.isHelpOpen()) return;
   if (entry.isOpen()) return;
   if (openingFilm?.isOpen()) return;

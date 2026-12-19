@@ -1,6 +1,12 @@
 /node_modules/
 /.npm-cache/
 /dist/
+/.env
+/.env.*
+/supabase/.env
+/supabase/.env.*
+/supabase/.temp/
+/supabase/.branches/
 *.log
 *.blend
 *.blend1
