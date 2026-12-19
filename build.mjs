@@ -63,6 +63,7 @@ const siteFiles = [
   'gallery-music.js',
   'guestbook.js',
   'guestbook-config.js',
+  'supabase/functions/_shared/guestbook-language.js',
   'data/music_credits.json',
   'assets/wildflowers-scott-buckley.mp3',
   'assets/a-kind-of-hope-scott-buckley.mp3',
@@ -111,6 +112,8 @@ const threeFiles = [
 ];
 const copies = [
   ...siteFiles.map((file) => ({ source: file, target: file })),
+  { source: 'node_modules/tinyld/dist/tinyld.light.browser.js', target: 'vendor/tinyld/dist/tinyld.light.browser.js' },
+  { source: 'node_modules/tinyld/license', target: 'vendor/tinyld/LICENSE' },
   ...threeFiles.map((file) => ({
     source: `node_modules/three/${file}`,
     target: `vendor/three/${file}`,
@@ -137,6 +140,7 @@ for (const image of images) {
 
 const html = await readFile(path.join(root, 'index.html'), 'utf8');
 const productionHtml = html.replaceAll('./node_modules/three/', './vendor/three/')
+  .replaceAll('./node_modules/tinyld/', './vendor/tinyld/')
   .replace('<meta charset="utf-8">', '<meta charset="utf-8">\n  <meta name="gallery-model-parts" content="assets/model-parts/">');
 if (productionHtml === html || productionHtml.includes('./node_modules/')) {
   throw new Error('The production import map could not be generated.');

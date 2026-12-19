@@ -1383,7 +1383,7 @@ html[lang="zh-CN"] .eyebrow { letter-spacing: .08em; }
 #guestbook-close { position: absolute; top: 12px; right: 14px; padding: 4px 10px; font-size: 20px; }
 .guestbook-scroll { padding: 18px 24px 24px; overflow-y: auto; overscroll-behavior: contain; }
 .guestbook form { display: grid; gap: 12px; margin: 0 0 22px; }
-.guestbook-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.guestbook-nickname { max-width: 20rem; }
 .guestbook label { display: grid; gap: 5px; min-width: 0; }
 .guestbook :is(input, select, textarea, button) { font: inherit; color: inherit; border: 1px solid #d5cebf; border-radius: 4px; background: #fffdf8; }
 .guestbook :is(input, select, textarea) { box-sizing: border-box; width: 100%; padding: 8px 10px; font-size: 16px; }
@@ -1400,7 +1400,6 @@ html[lang="zh-CN"] .eyebrow { letter-spacing: .08em; }
 .guestbook-note [data-translation] { color: #44513e; }
 @media (max-width: 450px) {
   .guestbook header, .guestbook-scroll { padding-left: 16px; padding-right: 16px; }
-  .guestbook-fields { grid-template-columns: 1fr; }
 }
 .afterlife-stop-controls p { grid-column: 2; grid-row: 1; margin: 0 0 7px; font-size: 12px; }
 .afterlife-stop-controls > div { grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap; gap: 6px; }

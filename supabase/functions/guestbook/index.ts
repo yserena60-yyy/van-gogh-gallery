@@ -1,3 +1,6 @@
+import { detectAll } from 'npm:tinyld@1.3.4/light';
+import { detectGuestbookLanguage } from '../_shared/guestbook-language.js';
+
 const origins = new Set((Deno.env.get('GUESTBOOK_ORIGINS') ?? '').split(',').map((origin) => origin.trim()).filter(Boolean));
 const supabaseUrl = Deno.env.get('SUPABASE_URL');
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -61,9 +64,8 @@ Deno.serve(async (request) => {
     const submission = await readSubmission(request);
     const nickname = typeof submission?.nickname === 'string' ? submission.nickname.trim() : '';
     const body = typeof submission?.body === 'string' ? submission.body.trim() : '';
-    const language = submission?.language;
     const token = submission?.token;
-    if (!body || body.length > 400 || nickname.length > 32 || !['en', 'zh', 'und'].includes(language)
+    if (!body || body.length > 400 || nickname.length > 32
       || typeof token !== 'string' || !token || token.length > 2048) {
       return reply(400, { error: 'invalid_reflection' });
     }
@@ -82,7 +84,7 @@ Deno.serve(async (request) => {
     const saved = await fetch(table, {
       method: 'POST',
       headers: { ...dbHeaders, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify({ nickname, body, language, approved: false }),
+      body: JSON.stringify({ nickname, body, language: detectGuestbookLanguage(body, detectAll), approved: false }),
       signal: AbortSignal.timeout(4500),
     });
     return saved.ok ? reply(201, { status: 'pending' }) : reply(502, { error: 'write_failed' });

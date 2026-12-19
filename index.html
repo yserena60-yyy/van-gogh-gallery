@@ -32,13 +32,14 @@
       .entry-skip { bottom: max(24px, env(safe-area-inset-bottom)); }
     }
   </style>
-  <link rel="stylesheet" href="./style.css?v=guestbook-1" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="./style.css?v=guestbook-1"></noscript>
+  <link rel="stylesheet" href="./style.css?v=guestbook-2" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="./style.css?v=guestbook-2"></noscript>
   <script type="importmap">
     {
       "imports": {
         "three": "./node_modules/three/build/three.module.js",
-        "three/addons/": "./node_modules/three/examples/jsm/"
+        "three/addons/": "./node_modules/three/examples/jsm/",
+        "tinyld/light": "./node_modules/tinyld/dist/tinyld.light.browser.js"
       }
     }
   </script>
@@ -202,16 +203,7 @@
       <div class="guestbook-scroll">
         <form id="guestbook-form">
           <p id="guestbook-notice"></p>
-          <div class="guestbook-fields">
-            <label>Nickname (optional)<input id="guestbook-name" maxlength="32" autocomplete="off"></label>
-            <label>Language of your message
-              <select id="guestbook-language">
-                <option value="en">English</option>
-                <option value="zh">Chinese</option>
-                <option value="und">Other</option>
-              </select>
-            </label>
-          </div>
+          <label class="guestbook-nickname">Nickname (optional)<input id="guestbook-name" maxlength="32" autocomplete="off"></label>
           <label>Your reflection<textarea id="guestbook-message" required maxlength="400" rows="4"></textarea></label>
           <div id="guestbook-challenge" hidden></div>
           <button id="guestbook-submit" type="submit">Save reflection</button>
@@ -646,7 +638,7 @@
           if (child !== dialog && child.id !== 'language-switch') child.style.display = 'none';
         }
         const [{ mountGuestbook }, { mountLanguageSwitch, translate, onLanguageChange }] = await Promise.all([
-          import('./guestbook.js?v=shared-guestbook-2'), import('./i18n.js'),
+          import('./guestbook.js?v=shared-guestbook-3'), import('./i18n.js'),
         ]);
         const { show } = mountGuestbook();
         const back = document.querySelector('#guestbook-close');
@@ -657,7 +649,7 @@
         show();
         dialog.addEventListener('close', () => { location.href = './'; });
       } else {
-        await import('./viewer.js?v=shared-guestbook-4');
+        await import('./viewer.js?v=shared-guestbook-5');
       }
     </script>
 </body>

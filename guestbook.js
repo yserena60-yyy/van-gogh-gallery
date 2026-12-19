@@ -1,5 +1,6 @@
 import { currentLanguage, onLanguageChange, registerTranslations } from './i18n.js';
 import { guestbookConfig } from './guestbook-config.js?v=shared-guestbook-1';
+import { detectGuestbookLanguage } from './supabase/functions/_shared/guestbook-language.js?v=1';
 
 const storageKey = 'van-gogh-gallery.reflections.v1';
 const languages = ['en', 'zh', 'und'];
@@ -10,10 +11,6 @@ const copy = {
   'Visitor Reflections': '观众留言',
   'What stays with you from Vincent’s life?': '文森特的一生，有什么留在了你心里？',
   'Nickname (optional)': '昵称（选填）',
-  'Language of your message': '留言使用的语言',
-  'English': '英文',
-  'Chinese': '中文',
-  'Other': '其他',
   'Your reflection': '你的感想',
   'Save reflection': '保存留言',
   'Submit for review': '提交审核',
@@ -87,7 +84,6 @@ export function mountGuestbook({ onOpen } = {}) {
   const form = document.querySelector('#guestbook-form');
   const name = document.querySelector('#guestbook-name');
   const message = document.querySelector('#guestbook-message');
-  const language = document.querySelector('#guestbook-language');
   const submit = document.querySelector('#guestbook-submit');
   const feedback = document.querySelector('#guestbook-feedback');
   const list = document.querySelector('#guestbook-messages');
@@ -98,7 +94,6 @@ export function mountGuestbook({ onOpen } = {}) {
   let widgetId;
   let challengeToken;
   let listVersion = 0;
-  let languagePicked = false;
   let saving = false;
   const translations = new Map();
 
@@ -188,10 +183,7 @@ export function mountGuestbook({ onOpen } = {}) {
     }
   }
 
-  language.value = currentLanguage();
-  language.addEventListener('change', () => { languagePicked = true; });
   onLanguageChange(() => {
-    if (!languagePicked) language.value = currentLanguage();
     if (dialog.open) renderEntries();
     if (widgetId !== undefined) {
       globalThis.turnstile.remove(widgetId);
@@ -221,22 +213,22 @@ export function mountGuestbook({ onOpen } = {}) {
       feedback.textContent = 'Complete the verification before submitting.';
       return;
     }
-    const reflection = { nickname: name.value.trim(), body, language: language.value };
+    const reflection = { nickname: name.value.trim(), body };
     saving = true;
-    for (const control of [submit, message, name, language]) control.disabled = true;
+    for (const control of [submit, message, name]) control.disabled = true;
     feedback.textContent = '';
     try {
       if (shared) {
         await api('POST', { ...reflection, token: challengeToken });
         feedback.textContent = 'Thank you. Your reflection is awaiting review.';
       } else {
+        const { detectAll } = await import('tinyld/light');
+        reflection.language = detectGuestbookLanguage(body, detectAll);
         localStorage.setItem(storageKey, JSON.stringify([reflection, ...readLocal()].slice(0, limit)));
         feedback.textContent = 'Saved in this browser.';
         void loadEntries();
       }
       form.reset();
-      languagePicked = false;
-      language.value = currentLanguage();
     } catch {
       feedback.textContent = 'Could not save your reflection. Your draft is still here.';
     } finally {
@@ -244,7 +236,7 @@ export function mountGuestbook({ onOpen } = {}) {
         challengeToken = undefined;
         globalThis.turnstile.reset(widgetId);
       }
-      for (const control of [submit, message, name, language]) control.disabled = false;
+      for (const control of [submit, message, name]) control.disabled = false;
       saving = false;
     }
   });

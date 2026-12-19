@@ -10,4 +10,4 @@ The production site uses Supabase to share approved reflections. Local previews 
 
 The function returns the latest 20 approved entries. Turnstile verifies submissions before insertion, and browser users cannot directly read or write the table. No exhibition account is required. Local preview notes are not uploaded.
 
-The interface follows the exhibition language. Visitors select the language of their message. In browsers with the built-in Translator API, visitors can request a Chinese or English translation; the original stays visible. This uses no cloud translation key. Other browsers show the original.
+The interface follows the exhibition language. The backend detects English or Chinese from the message itself, using the same detector as the local preview. Messages in other languages and messages the detector cannot identify stay in the original. In browsers with the built-in Translator API, visitors can request an English or Chinese translation when available. The original stays visible, and no cloud translation key is needed.
