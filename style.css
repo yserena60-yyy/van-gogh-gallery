@@ -1358,8 +1358,23 @@ html[lang="zh-CN"] .eyebrow { letter-spacing: .08em; }
 .afterlife-stop-controls { display: grid; grid-template-columns: auto 1fr; column-gap: 18px; align-items: center; }
 .afterlife-stop-controls .eyebrow { font-size: 9px; }
 .afterlife-stop-controls strong { grid-row: 2; font: 21px Georgia, serif; }
-.departure-controls { width: min(550px, calc(100% - 32px)); }
-.afterlife-stop-controls.departure-controls > div { grid-row: 1 / 3; }
+#departure-controls {
+  display: flex;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(4px, 2vw, 14px);
+  padding: 6px;
+}
+#departure-controls button { min-height: 44px; padding: 8px clamp(9px, 2vw, 16px); font-size: clamp(12px, 2vw, 14px); }
+#viewer.departure-view { --toolbar-bottom: 18px; }
+#viewer.departure-view .toolbar { bottom: 18px; width: max-content; padding: 6px; }
+#viewer.departure-view .toolbar :is(#guide-position, #next-artwork, #hall-intro-toggle, .tour-controls, .tour-status, #visit-hint),
+#viewer.departure-view .story-shortcuts,
+#viewer.departure-view .tip,
+#viewer.departure-view .masthead .disclaimer { display: none; }
 .departure-controls #guestbook-open, #hall-reader-guestbook { background: #3d5035; color: #fff; border-color: #3d5035; }
 #guestbook-read { background: transparent; border-color: transparent; text-decoration: underline; text-underline-offset: .2em; }
 #guestbook-open[hidden], .guestbook [hidden] { display: none; }
@@ -1577,12 +1592,6 @@ html[lang="zh-CN"] .eyebrow { letter-spacing: .08em; }
   #viewer.afterlife-view .afterlife-stop-controls { bottom: calc(18px + var(--toolbar-height, 54px) + 10px); }
   #viewer.afterlife-view .afterlife-stop-controls p { display: none; }
   #viewer.afterlife-view .afterlife-stop-controls > div { gap: 5px; }
-  #viewer.departure-view { --toolbar-bottom: 18px; }
-  #viewer.departure-view .toolbar { bottom: 18px; }
-  #viewer.departure-view .story-shortcuts,
-  #viewer.departure-view .toolbar :is(#guide-position, .tour-controls, .tour-status, #visit-hint),
-  #viewer.departure-view .tip,
-  #viewer.departure-view .masthead .disclaimer { display: none; }
 }
 
 .yellow-house-reader { width: min(1240px, calc(100vw - 56px)); height: min(880px, calc(100dvh - 56px)); max-width: none; max-height: none; padding: 0; border: 0; border-radius: 5px; color: #34372f; background: #faf8f1; box-shadow: 0 24px 90px #171b1859; overflow: hidden; }

@@ -8,7 +8,7 @@ const limit = 20;
 const copy = {
   'Leave a reflection': '留下一句感想',
   'Leave a reflection →': '留下一句感想 →',
-  'Read visitor reflections': '阅读观众留言',
+  'Read the guestbook': '读留言板',
   'Published reflections': '已公开的留言',
   'Load more reflections': '查看更多留言',
   'Post anonymously': '匿名留言',
@@ -84,7 +84,7 @@ function loadChallenge() {
   return challengeScript;
 }
 
-export function mountGuestbook({ onOpen, onReturn } = {}) {
+export function mountGuestbook({ onOpen, onReturn, onWallEntries } = {}) {
   for (const [english, chinese] of Object.entries(copy)) registerTranslations(english, chinese);
   const dialog = document.querySelector('#guestbook');
   const scroll = document.querySelector('.guestbook-scroll');
@@ -109,6 +109,8 @@ export function mountGuestbook({ onOpen, onReturn } = {}) {
   let listVersion = 0;
   let nextPage = null;
   let saving = false;
+  let wallVersion = 0;
+  let wallTimer;
   const translations = new Map();
 
   document.querySelector('#guestbook-notice').textContent = shared
@@ -116,6 +118,34 @@ export function mountGuestbook({ onOpen, onReturn } = {}) {
     : 'Preview: reflections are saved only in this browser.';
   submit.textContent = shared ? 'Submit reflection' : 'Save reflection';
   returnButton.hidden = !onReturn;
+
+  function readableEntries(notes) {
+    return notes.filter((entry) => typeof entry?.body === 'string' && languages.includes(entry.language));
+  }
+
+  async function refreshWall() {
+    const version = ++wallVersion;
+    try {
+      const notes = shared ? (await api()).entries : readLocal();
+      if (version === wallVersion && wallTimer !== undefined) {
+        onWallEntries(readableEntries(notes).slice(0, 2));
+      }
+    } catch {
+      // Keep the last visible notes on the wall if a refresh fails.
+    }
+  }
+
+  function setWallActive(active) {
+    if (!onWallEntries || active === (wallTimer !== undefined)) return;
+    if (active) {
+      wallTimer = setInterval(() => { if (!document.hidden) void refreshWall(); }, 30000);
+      void refreshWall();
+    } else {
+      clearInterval(wallTimer);
+      wallTimer = undefined;
+      wallVersion++;
+    }
+  }
 
   function renderEntries() {
     const target = currentLanguage();
@@ -184,7 +214,11 @@ export function mountGuestbook({ onOpen, onReturn } = {}) {
         nextCursor: local.length > offset + limit ? offset + limit : null,
       };
       if (version !== listVersion) return;
-      const notes = page.entries.filter((entry) => typeof entry?.body === 'string' && languages.includes(entry.language));
+      const notes = readableEntries(page.entries);
+      if (!append && wallTimer !== undefined) {
+        wallVersion++;
+        onWallEntries(notes.slice(0, 2));
+      }
       entries = append ? [...entries, ...notes] : notes;
       nextPage = page.nextCursor ?? null;
       renderEntries();
@@ -234,7 +268,7 @@ export function mountGuestbook({ onOpen, onReturn } = {}) {
     form.hidden = !writing;
     listPanel.hidden = writing;
     if (!preserveFeedback) feedback.textContent = '';
-    switchButton.textContent = writing ? 'Read visitor reflections' : 'Leave a reflection →';
+    switchButton.textContent = writing ? 'Read the guestbook' : 'Leave a reflection →';
     scroll.scrollTop = 0;
     if (writing) {
       message.focus({ preventScroll: true });
@@ -306,5 +340,5 @@ export function mountGuestbook({ onOpen, onReturn } = {}) {
     }
   });
 
-  return { show, get open() { return dialog.open; } };
+  return { show, setWallActive, get open() { return dialog.open; } };
 }

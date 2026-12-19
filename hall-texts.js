@@ -89,7 +89,51 @@ function linesFor(context, text, width) {
   return wrapText(context, text, width);
 }
 
-function wallTexture(entry, renderer) {
+function ellipsize(context, text, width, force = false) {
+  if (!force && context.measureText(text).width <= width) return text;
+  const letters = Array.from(text);
+  while (letters.length && context.measureText(letters.join('') + '…').width > width) letters.pop();
+  return letters.join('').trimEnd() + '…';
+}
+
+function drawDepartureReflections(context, notes, narrow) {
+  const ink = '#353a35';
+  const muted = '#625942';
+  const center = context.canvas.width / 2;
+  const top = 635;
+  const visible = narrow ? notes.slice(0, 1) : notes;
+  const columnWidth = visible.length === 1 ? 1110 : 725;
+  context.textAlign = 'center';
+  context.fillStyle = muted;
+  context.fillRect(center - 34, top - 23, 68, 3);
+  context.font = '500 37px "Segoe UI", "Microsoft YaHei", sans-serif';
+  context.fillText(translate('Visitor Reflections'), center, top);
+  visible.forEach(({ body, nickname }, index) => {
+    const x = center + (visible.length === 1 ? 0 : (index === 0 ? -1 : 1) * 415);
+    context.font = '61px Georgia, "Microsoft YaHei", serif';
+    context.fillStyle = ink;
+    const original = body.replace(/\s+/gu, ' ').trim();
+    const tokens = original.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+|\s+/gu) ?? [];
+    const lines = [];
+    let line = '';
+    for (const token of tokens) {
+      if (line && context.measureText(line + token).width > columnWidth) {
+        lines.push(line.trim());
+        line = token.trimStart();
+      } else line += token;
+    }
+    if (line.trim()) lines.push(line.trim());
+    lines.slice(0, 3).forEach((text, row) => {
+      context.fillText(ellipsize(context, text, columnWidth, row === 2 && lines.length > 3), x, 704 + row * 77);
+    });
+    context.fillStyle = muted;
+    context.font = '41px "Segoe UI", "Microsoft YaHei", sans-serif';
+    const byline = `— ${nickname || translate('Anonymous visitor')}`;
+    context.fillText(ellipsize(context, byline, columnWidth), x, 720 + Math.min(lines.length, 3) * 77);
+  });
+}
+
+function wallTexture(entry, renderer, notes = [], narrow = false) {
   const canvas = document.createElement('canvas');
   canvas.width = 2048;
   canvas.height = Math.round(canvas.width * entry.wall.height / entry.wall.width);
@@ -106,14 +150,15 @@ function wallTexture(entry, renderer) {
   };
   let cursor;
   if (entry.kind === 'statement') {
+    const showReflections = entry.id === 'departure' && notes.length > 0;
     const blocks = entry.paragraphs.map((paragraph, index) => {
       const size = Math.round((index === 0 ? 0.32 : 0.28) * canvas.width / entry.wall.width);
       context.font = `${size}px Georgia, serif`;
       return { size, lines: linesFor(context, paragraph, available), lineHeight: size * 1.4 };
     });
-    const gap = canvas.height * 0.09;
+    const gap = canvas.height * (showReflections ? 0.052 : 0.09);
     const totalHeight = blocks.reduce((height, block) => height + block.lines.length * block.lineHeight, 0) + gap;
-    cursor = Math.max(30, (canvas.height - totalHeight) / 2);
+    cursor = showReflections ? Math.max(30, (575 - totalHeight) / 2 + 32) : Math.max(30, (canvas.height - totalHeight) / 2);
     context.textAlign = entry.wall.align === 'center' ? 'center' : 'left';
     for (const [index, block] of blocks.entries()) {
       context.font = `${block.size}px Georgia, serif`;
@@ -124,6 +169,7 @@ function wallTexture(entry, renderer) {
       }
       if (index === 0) cursor += gap;
     }
+    if (showReflections) drawDepartureReflections(context, notes, narrow);
   } else {
     context.font = '128px Georgia, serif';
     const title = linesFor(context, entry.title, available);
@@ -231,6 +277,8 @@ export function createHallTexts({ data, auversData, collection, scene, renderer,
   let selected = null;
   let focusBefore = null;
   const textMaterials = [];
+  const narrowWall = window.matchMedia('(max-width: 600px)');
+  let departureNotes = [];
   for (const entry of entries) {
     const option = document.createElement('option');
     option.value = entry.id;
@@ -400,12 +448,20 @@ export function createHallTexts({ data, auversData, collection, scene, renderer,
     if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) close();
   });
   toggle.disabled = false;
+  function redrawWall({ entry, material }) {
+    const previous = material.map;
+    material.map = wallTexture(entry, renderer, entry.id === 'departure' ? departureNotes : [], narrowWall.matches);
+    previous.dispose();
+  }
+  const departureWall = textMaterials.find(({ entry }) => entry.id === 'departure');
+  function setDepartureReflections(notes) {
+    if (JSON.stringify(departureNotes) === JSON.stringify(notes)) return;
+    departureNotes = notes;
+    redrawWall(departureWall);
+  }
+  narrowWall.addEventListener('change', () => { if (departureNotes.length) redrawWall(departureWall); });
   onLanguageChange(() => {
-    for (const { entry, material } of textMaterials) {
-      const previous = material.map;
-      material.map = wallTexture(entry, renderer);
-      previous.dispose();
-    }
+    textMaterials.forEach(redrawWall);
   });
-  return { open, openAuvers, close, isOpen: () => dialog.open, entry: (id) => byId.get(id) };
+  return { open, openAuvers, close, setDepartureReflections, isOpen: () => dialog.open, entry: (id) => byId.get(id) };
 }
