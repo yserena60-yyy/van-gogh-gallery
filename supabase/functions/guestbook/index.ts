@@ -84,7 +84,7 @@ Deno.serve(async (request) => {
       const page = rows.slice(0, pageSize);
       const last = page.at(-1);
       return reply(200, {
-        entries: page.map(({ nickname, body, language }) => ({ nickname, body, language })),
+        entries: page.map(({ id, nickname, body, language }) => ({ id, nickname, body, language })),
         nextCursor: rows.length > pageSize && last ? `${last.created_at}|${last.id}` : null,
       });
     }
@@ -115,13 +115,15 @@ Deno.serve(async (request) => {
     }
 
     const approved = await canPublishReflection(nickname, body, moderationKey);
-    const saved = await fetch(table, {
+    const saved = await fetch(`${table}?select=id`, {
       method: 'POST',
-      headers: { ...dbHeaders, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      headers: { ...dbHeaders, 'Content-Type': 'application/json', Prefer: 'return=representation' },
       body: JSON.stringify({ nickname, body, language: detectGuestbookLanguage(body, detectAll), approved }),
       signal: AbortSignal.timeout(4500),
     });
-    return saved.ok ? reply(201, { status: approved ? 'published' : 'pending' }) : reply(502, { error: 'write_failed' });
+    if (!saved.ok) return reply(502, { error: 'write_failed' });
+    const rows = await saved.json().catch(() => []);
+    return reply(201, { id: rows?.[0]?.id, status: approved ? 'published' : 'pending' });
   } catch {
     return reply(502, { error: 'guestbook_unavailable' });
   }

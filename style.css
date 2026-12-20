@@ -1414,7 +1414,10 @@ html[lang="zh-CN"] .eyebrow { letter-spacing: .08em; }
 #guestbook-feedback:not(:empty) { margin-bottom: 14px; padding: 8px 10px; background: #eaeedf; border-radius: 4px; }
 #guestbook-more, #guestbook-return { margin: 12px 8px 0 0; }
 #guestbook-return { background: transparent; border-color: transparent; text-decoration: underline; text-underline-offset: .2em; }
-#guestbook-messages { list-style: none; display: grid; gap: 10px; margin: 0; padding: 0; }
+#guestbook-messages, #guestbook-private-notes { list-style: none; display: grid; gap: 10px; margin: 0; padding: 0; }
+#guestbook-private { margin: 0 0 22px; }
+#guestbook-private > p { margin: 0 0 10px; font-size: 13px; color: #545e4e; }
+#guestbook-private-notes .guestbook-note { border: 1px solid #dadccf; background: #f2f3eb; }
 .guestbook-note { padding: 12px 14px; background: #f0ece2; border-radius: 5px; overflow-wrap: anywhere; }
 .guestbook-note p { margin-top: 6px; white-space: pre-wrap; }
 .guestbook-note button { margin-top: 8px; font-size: 12px; }

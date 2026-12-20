@@ -32,8 +32,8 @@
       .entry-skip { bottom: max(24px, env(safe-area-inset-bottom)); }
     }
   </style>
-  <link rel="stylesheet" href="./style.css?v=guestbook-4" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="./style.css?v=guestbook-4"></noscript>
+  <link rel="stylesheet" href="./style.css?v=guestbook-5" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="./style.css?v=guestbook-5"></noscript>
   <script type="importmap">
     {
       "imports": {
@@ -210,6 +210,11 @@
           <button id="guestbook-submit" type="submit">Save reflection</button>
         </form>
         <section id="guestbook-list" aria-labelledby="guestbook-messages-title">
+          <section id="guestbook-private" aria-labelledby="guestbook-private-title" hidden>
+            <h3 id="guestbook-private-title" tabindex="-1">Your unpublished reflections</h3>
+            <p>Only visible in this browser until published.</p>
+            <ul id="guestbook-private-notes"></ul>
+          </section>
           <h3 id="guestbook-messages-title" tabindex="-1">Published reflections</h3>
           <p id="guestbook-list-status" role="status"></p>
           <ul id="guestbook-messages"></ul>
@@ -640,7 +645,7 @@
           if (child !== dialog && child.id !== 'language-switch') child.style.display = 'none';
         }
         const [{ mountGuestbook }, { mountLanguageSwitch, translate, onLanguageChange }] = await Promise.all([
-          import('./guestbook.js?v=wall-guestbook'), import('./i18n.js'),
+          import('./guestbook.js?v=guestbook-receipt'), import('./i18n.js'),
         ]);
         const { show } = mountGuestbook();
         const back = document.querySelector('#guestbook-close');
@@ -651,7 +656,7 @@
         show();
         dialog.addEventListener('close', () => { location.href = './'; });
       } else {
-        await import('./viewer.js?v=wall-guestbook');
+        await import('./viewer.js?v=guestbook-receipt');
       }
     </script>
 </body>

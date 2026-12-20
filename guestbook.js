@@ -3,6 +3,8 @@ import { guestbookConfig } from './guestbook-config.js?v=shared-guestbook-1';
 import { detectGuestbookLanguage } from './supabase/functions/_shared/guestbook-language.js?v=1';
 
 const storageKey = 'van-gogh-gallery.reflections.v1';
+const receiptKey = 'van-gogh-gallery.private-receipts.v1';
+const receiptAge = 7 * 24 * 60 * 60 * 1000;
 const languages = ['en', 'zh', 'und'];
 const limit = 20;
 const copy = {
@@ -10,6 +12,8 @@ const copy = {
   'Leave a reflection →': '留下一句感想 →',
   'Read the guestbook': '读留言板',
   'Published reflections': '已公开的留言',
+  'Your unpublished reflections': '你尚未公开的留言',
+  'Only visible in this browser until published.': '公开前，仅在此浏览器可见。',
   'Load more reflections': '查看更多留言',
   'Post anonymously': '匿名留言',
   'Close guestbook': '关闭留言板',
@@ -22,7 +26,7 @@ const copy = {
   'Preview: reflections are saved only in this browser.': '预览版：留言只保存在当前浏览器。',
   'Reflections may be checked by OpenAI and displayed publicly after review. Please don’t include private information.': '留言可能由 OpenAI 自动审核，通过后会公开展示。请勿填写私人信息。',
   'Anonymous visitor': '匿名观众',
-  'No reflections yet.': '还没有留言。',
+  'No published reflections yet.': '暂时还没有公开留言。',
   'Loading reflections…': '正在加载留言…',
   'Could not load reflections. Reopen the guestbook to try again.': '暂时无法加载留言。请重新打开留言板再试。',
   'Write a reflection before submitting.': '请先写一段感想。',
@@ -49,6 +53,16 @@ function textElement(tag, value, { original = false, lang } = {}) {
 function readLocal() {
   const entries = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
   return Array.isArray(entries) ? entries : [];
+}
+
+function readReceipts() {
+  try {
+    const notes = JSON.parse(localStorage.getItem(receiptKey) ?? '[]');
+    return Array.isArray(notes) ? notes.filter((note) => typeof note?.body === 'string'
+      && Number.isFinite(note.sentAt) && note.sentAt > Date.now() - receiptAge).slice(0, 5) : [];
+  } catch {
+    return [];
+  }
 }
 
 function api(method = 'GET', payload, cursor) {
@@ -99,11 +113,15 @@ export function mountGuestbook({ onOpen, onReturn, onWallEntries } = {}) {
   const list = document.querySelector('#guestbook-messages');
   const listPanel = document.querySelector('#guestbook-list');
   const listTitle = document.querySelector('#guestbook-messages-title');
+  const privatePanel = document.querySelector('#guestbook-private');
+  const privateTitle = document.querySelector('#guestbook-private-title');
+  const privateNotes = document.querySelector('#guestbook-private-notes');
   const listStatus = document.querySelector('#guestbook-list-status');
   const more = document.querySelector('#guestbook-more');
   const challenge = document.querySelector('#guestbook-challenge');
   const shared = Boolean(guestbookConfig.endpoint && guestbookConfig.turnstileSiteKey);
   let entries = [];
+  let receipts = shared ? readReceipts() : [];
   let widgetId;
   let challengeToken;
   let listVersion = 0;
@@ -118,6 +136,27 @@ export function mountGuestbook({ onOpen, onReturn, onWallEntries } = {}) {
     : 'Preview: reflections are saved only in this browser.';
   submit.textContent = shared ? 'Submit reflection' : 'Save reflection';
   returnButton.hidden = !onReturn;
+
+  function renderReceipts(published = []) {
+    const ids = new Set(published.map((note) => note.id).filter(Boolean));
+    receipts = receipts.filter((note) => Date.now() - note.sentAt < receiptAge && !ids.has(note.id)).slice(0, 5);
+    if (shared) {
+      try {
+        if (receipts.length) localStorage.setItem(receiptKey, JSON.stringify(receipts));
+        else localStorage.removeItem(receiptKey);
+      } catch {
+        // The current tab still has the receipt if browser storage is unavailable.
+      }
+    }
+    privateNotes.replaceChildren(...receipts.map((note) => {
+      const card = document.createElement('li');
+      card.className = 'guestbook-note';
+      card.append(textElement('strong', note.nickname || 'Anonymous visitor', { original: Boolean(note.nickname) }),
+        textElement('p', note.body, { original: true }));
+      return card;
+    }));
+    privatePanel.hidden = receipts.length === 0;
+  }
 
   function readableEntries(notes) {
     return notes.filter((entry) => typeof entry?.body === 'string' && languages.includes(entry.language));
@@ -215,6 +254,7 @@ export function mountGuestbook({ onOpen, onReturn, onWallEntries } = {}) {
       };
       if (version !== listVersion) return;
       const notes = readableEntries(page.entries);
+      renderReceipts(notes);
       if (!append && wallTimer !== undefined) {
         wallVersion++;
         onWallEntries(notes.slice(0, 2));
@@ -222,7 +262,7 @@ export function mountGuestbook({ onOpen, onReturn, onWallEntries } = {}) {
       entries = append ? [...entries, ...notes] : notes;
       nextPage = page.nextCursor ?? null;
       renderEntries();
-      listStatus.textContent = entries.length ? '' : 'No reflections yet.';
+      listStatus.textContent = entries.length ? '' : 'No published reflections yet.';
       if (append && nextPage === null && document.activeElement === more) {
         listTitle.focus({ preventScroll: true });
       }
@@ -274,7 +314,8 @@ export function mountGuestbook({ onOpen, onReturn, onWallEntries } = {}) {
       message.focus({ preventScroll: true });
       void mountChallenge();
     } else {
-      listTitle.focus({ preventScroll: true });
+      renderReceipts();
+      (privatePanel.hidden ? listTitle : privateTitle).focus({ preventScroll: true });
       void loadEntries();
     }
   }
@@ -315,7 +356,8 @@ export function mountGuestbook({ onOpen, onReturn, onWallEntries } = {}) {
     feedback.textContent = '';
     try {
       if (shared) {
-        const { status } = await api('POST', { ...reflection, anonymous: anonymous.checked, token: challengeToken });
+        const { status, id } = await api('POST', { ...reflection, anonymous: anonymous.checked, token: challengeToken });
+        if (status !== 'published') receipts.unshift({ ...reflection, id, sentAt: Date.now() });
         feedback.textContent = status === 'published'
           ? 'Thank you. Your reflection is now public.'
           : 'Thank you. Your reflection is awaiting review.';

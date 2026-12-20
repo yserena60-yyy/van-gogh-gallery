@@ -16,7 +16,7 @@ import { validateYellowHouse, yellowHouseConnection } from './yellow-house-data.
 import { validateAuvers } from './auvers-data.js';
 import { mountLanguageSwitch, onLanguageChange, registerExhibitionTranslations, translate } from './i18n.js';
 import { prepareGalleryRendering } from './render-preparation.js?v=2026-10-06-first-hall-flow';
-import { mountGuestbook } from './guestbook.js?v=wall-guestbook';
+import { mountGuestbook } from './guestbook.js?v=guestbook-receipt';
 
 const viewer = document.querySelector('#viewer');
 const loading = document.querySelector('#loading');
