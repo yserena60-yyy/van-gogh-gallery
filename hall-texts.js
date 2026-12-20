@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { onLanguageChange, translate, wrapText } from './i18n.js';
+import { currentLanguage, onLanguageChange, translate, wrapText } from './i18n.js';
 import { createAuversReader } from './auvers.js?v=2026-10-06-auvers-final-days';
 
 export function validateHallTexts(data) {
@@ -108,7 +108,10 @@ function drawDepartureReflections(context, notes, narrow) {
   context.fillRect(center - 34, top - 23, 68, 3);
   context.font = '500 37px "Segoe UI", "Microsoft YaHei", sans-serif';
   context.fillText(translate('Visitor Reflections'), center, top);
-  visible.forEach(({ body, nickname }, index) => {
+  const language = currentLanguage();
+  visible.forEach((note, index) => {
+    const { nickname } = note;
+    const body = note.language !== language && note.translation ? note.translation : note.body;
     const x = center + (visible.length === 1 ? 0 : (index === 0 ? -1 : 1) * 415);
     context.font = '61px Georgia, "Microsoft YaHei", serif';
     context.fillStyle = ink;

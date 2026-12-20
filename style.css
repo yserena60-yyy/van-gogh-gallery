@@ -1421,6 +1421,9 @@ html[lang="zh-CN"] .eyebrow { letter-spacing: .08em; }
 .guestbook-note { padding: 12px 14px; background: #f0ece2; border-radius: 5px; overflow-wrap: anywhere; }
 .guestbook-note p { margin-top: 6px; white-space: pre-wrap; }
 .guestbook-note button { margin-top: 8px; font-size: 12px; }
+.guestbook-translation-label { display: block; margin-top: 5px; color: #545e4e; font-size: 12px; }
+.guestbook-note details { margin-top: 8px; color: #44513e; }
+.guestbook-note summary { cursor: pointer; font-size: 13px; }
 .guestbook-note [data-translation] { color: #44513e; }
 @media (max-width: 450px) {
   .guestbook header, .guestbook-scroll { padding-left: 16px; padding-right: 16px; }

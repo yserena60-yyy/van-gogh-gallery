@@ -1,6 +1,7 @@
 import { detectAll } from 'npm:tinyld@1.3.4/light';
 import { detectGuestbookLanguage } from '../_shared/guestbook-language.js';
 import { canPublishReflection } from './moderation.ts';
+import { translatePublicPage, type ReflectionTranslation } from './translation.ts';
 
 const origins = new Set((Deno.env.get('GUESTBOOK_ORIGINS') ?? '').split(',').map((origin) => origin.trim()).filter(Boolean));
 const supabaseUrl = Deno.env.get('SUPABASE_URL');
@@ -10,7 +11,7 @@ const moderationKey = Deno.env.get('OPENAI_API_KEY')?.trim();
 const table = `${supabaseUrl}/rest/v1/guestbook_reflections`;
 const pageSize = 20;
 
-type PublicReflection = { id: string; created_at: string; nickname: string; body: string; language: string };
+type PublicReflection = ReflectionTranslation & { created_at: string; nickname: string };
 
 function parseCursor(cursor: string) {
   const [time, id, extra] = cursor.split('|');
@@ -62,9 +63,10 @@ Deno.serve(async (request) => {
 
   try {
     if (request.method === 'GET') {
-      const requestCursor = new URL(request.url).searchParams.get('before');
+      const params = new URL(request.url).searchParams;
+      const requestCursor = params.get('before');
       const query = new URLSearchParams({
-        select: 'id,created_at,nickname,body,language',
+        select: 'id,created_at,nickname,body,language,translated_body,translation_attempts,translation_attempted_at',
         approved: 'eq.true',
         order: 'created_at.desc,id.desc',
         limit: String(pageSize + 1),
@@ -83,8 +85,13 @@ Deno.serve(async (request) => {
       const rows: PublicReflection[] = await response.json();
       const page = rows.slice(0, pageSize);
       const last = page.at(-1);
+      const translationsPending = params.get('translations') === '1'
+        && await translatePublicPage(page, table, dbHeaders, moderationKey);
       return reply(200, {
-        entries: page.map(({ id, nickname, body, language }) => ({ id, nickname, body, language })),
+        entries: page.map(({ id, nickname, body, language, translated_body }) => ({
+          id, nickname, body, language, translation: translated_body,
+        })),
+        translationsPending,
         nextCursor: rows.length > pageSize && last ? `${last.created_at}|${last.id}` : null,
       });
     }

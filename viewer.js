@@ -8,7 +8,7 @@ import { createGalleryEntry } from './gallery-entry.js?v=2026-10-08-immediate-en
 import { createGalleryMusic } from './gallery-music.js?v=2026-10-07-music-volume';
 import { createOpeningFilm } from './opening-film.js?v=2026-10-06-film-tour-choices';
 import { createVisitGuide } from './visit-guide.js?v=2026-10-08-direct-afterlife';
-import { createHallTexts, validateHallTexts, wallTextPose } from './hall-texts.js?v=wall-guestbook';
+import { createHallTexts, validateHallTexts, wallTextPose } from './hall-texts.js?v=guestbook-translations';
 import { afterlifePose, createAfterlifeExhibit, validateAfterlife } from './afterlife.js?v=2026-10-07-forward-afterlife';
 import { artworkDate, createArtworkCards } from './artwork-cards.js?v=2026-10-05-yellow-house-story';
 import { createYellowHouseStory } from './yellow-house.js?v=2026-10-07-crisis-accounts';
@@ -16,7 +16,7 @@ import { validateYellowHouse, yellowHouseConnection } from './yellow-house-data.
 import { validateAuvers } from './auvers-data.js';
 import { mountLanguageSwitch, onLanguageChange, registerExhibitionTranslations, translate } from './i18n.js';
 import { prepareGalleryRendering } from './render-preparation.js?v=2026-10-06-first-hall-flow';
-import { mountGuestbook } from './guestbook.js?v=guestbook-receipt';
+import { mountGuestbook } from './guestbook.js?v=guestbook-translations';
 
 const viewer = document.querySelector('#viewer');
 const loading = document.querySelector('#loading');

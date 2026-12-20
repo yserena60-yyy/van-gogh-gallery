@@ -211,7 +211,7 @@ This repository does not imply that every included or linked item shares one lic
 
 ## Data and Privacy
 
-The exhibition does not require an account. At the closing reflection, visitors can read the bilingual guestbook, leave a note with a nickname, or post anonymously. The [shared guestbook backend](supabase/README.md) supports automatic review, with manual review for submissions it cannot approve. Local previews save notes only in the current browser. The guestbook detects English and Chinese from the message so visitors can write without choosing a language. Supported browsers can translate detected English or Chinese messages on request while keeping the original visible.
+The exhibition does not require an account. At the closing reflection, visitors can read the bilingual guestbook, leave a note with a nickname, or post anonymously. The [shared guestbook backend](supabase/README.md) supports automatic review, with manual review for submissions it cannot approve. Visitors can write in English or Chinese without choosing a language. Published translations follow the exhibition language, with the original available on each translated card. Local previews save notes only in the current browser.
 
 Browser preferences, such as language and sound settings, are stored locally where implemented. External source links lead to independently operated websites.
 

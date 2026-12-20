@@ -24,7 +24,7 @@ const copy = {
   'Save reflection': '保存留言',
   'Submit reflection': '提交留言',
   'Preview: reflections are saved only in this browser.': '预览版：留言只保存在当前浏览器。',
-  'Reflections may be checked by OpenAI and displayed publicly after review. Please don’t include private information.': '留言可能由 OpenAI 自动审核，通过后会公开展示。请勿填写私人信息。',
+  'OpenAI may review your reflection and translate it if published. Please don’t include private information.': 'OpenAI 可能会审核你的留言，并为公开留言提供翻译。请勿填写私人信息。',
   'Anonymous visitor': '匿名观众',
   'No published reflections yet.': '暂时还没有公开留言。',
   'Loading reflections…': '正在加载留言…',
@@ -39,6 +39,7 @@ const copy = {
   'Translate': '翻译',
   'Translating…': '正在翻译…',
   'Machine translation': '机器翻译',
+  'Read original': '查看原文',
   'Translation is unavailable for this message in your browser.': '当前浏览器无法翻译这条留言。',
 };
 
@@ -73,6 +74,7 @@ function api(method = 'GET', payload, cursor) {
   }
   const url = new URL(guestbookConfig.endpoint);
   if (cursor) url.searchParams.set('before', cursor);
+  if (method === 'GET') url.searchParams.set('translations', '1');
   return fetch(url, options).then((response) => {
     if (!response.ok) throw new Error('Guestbook request failed');
     return response.json();
@@ -129,10 +131,11 @@ export function mountGuestbook({ onOpen, onReturn, onWallEntries } = {}) {
   let saving = false;
   let wallVersion = 0;
   let wallTimer;
+  const pagesInFlight = new Map();
   const translations = new Map();
 
   document.querySelector('#guestbook-notice').textContent = shared
-    ? 'Reflections may be checked by OpenAI and displayed publicly after review. Please don’t include private information.'
+    ? 'OpenAI may review your reflection and translate it if published. Please don’t include private information.'
     : 'Preview: reflections are saved only in this browser.';
   submit.textContent = shared ? 'Submit reflection' : 'Save reflection';
   returnButton.hidden = !onReturn;
@@ -162,10 +165,17 @@ export function mountGuestbook({ onOpen, onReturn, onWallEntries } = {}) {
     return notes.filter((entry) => typeof entry?.body === 'string' && languages.includes(entry.language));
   }
 
+  function publicPage(cursor = null) {
+    if (!pagesInFlight.has(cursor)) {
+      pagesInFlight.set(cursor, api('GET', undefined, cursor).finally(() => pagesInFlight.delete(cursor)));
+    }
+    return pagesInFlight.get(cursor);
+  }
+
   async function refreshWall() {
     const version = ++wallVersion;
     try {
-      const notes = shared ? (await api()).entries : readLocal();
+      const notes = shared ? (await publicPage()).entries : readLocal();
       if (version === wallVersion && wallTimer !== undefined) {
         onWallEntries(readableEntries(notes).slice(0, 2));
       }
@@ -191,10 +201,20 @@ export function mountGuestbook({ onOpen, onReturn, onWallEntries } = {}) {
     list.replaceChildren(...entries.map((entry) => {
       const note = document.createElement('li');
       note.className = 'guestbook-note';
-      note.append(
-        textElement('strong', entry.nickname || 'Anonymous visitor', { original: Boolean(entry.nickname) }),
-        textElement('p', entry.body, { original: true, lang: entry.language }),
-      );
+      note.append(textElement('strong', entry.nickname || 'Anonymous visitor', { original: Boolean(entry.nickname) }));
+      const original = textElement('p', entry.body, { original: true, lang: entry.language });
+      if (entry.translation && entry.language !== 'und' && entry.language !== target) {
+        const details = document.createElement('details');
+        details.append(textElement('summary', 'Read original'), original);
+        note.append(
+          textElement('span', 'Machine translation'),
+          textElement('p', entry.translation, { original: true, lang: target }),
+          details,
+        );
+        note.querySelector('span').className = 'guestbook-translation-label';
+        return note;
+      }
+      note.append(original);
       if (!globalThis.Translator || !['en', 'zh'].includes(entry.language) || entry.language === target) return note;
       const key = JSON.stringify([entry.language, target, entry.body]);
       const result = document.createElement('div');
@@ -233,6 +253,23 @@ export function mountGuestbook({ onOpen, onReturn, onWallEntries } = {}) {
     }));
   }
 
+  async function refreshTranslations(cursor, version) {
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+    if (!dialog.open || form.hidden === false || version !== listVersion) return;
+    try {
+      const page = await publicPage(cursor);
+      if (!dialog.open || version !== listVersion) return;
+      const updated = new Map(readableEntries(page.entries).map((entry) => [entry.id, entry]));
+      if (entries.some((entry) => updated.get(entry.id)?.translation && !entry.translation)) {
+        entries = entries.map((entry) => updated.get(entry.id) ?? entry);
+        renderEntries();
+      }
+      if (cursor === null && wallTimer !== undefined) onWallEntries(readableEntries(page.entries).slice(0, 2));
+    } catch {
+      // Keep the first response if the translation refresh fails.
+    }
+  }
+
   async function loadEntries({ append = false } = {}) {
     const cursor = append ? nextPage : null;
     if (append && cursor === null) return;
@@ -248,7 +285,7 @@ export function mountGuestbook({ onOpen, onReturn, onWallEntries } = {}) {
     try {
       const offset = cursor ?? 0;
       const local = shared ? null : readLocal();
-      const page = shared ? await api('GET', undefined, cursor) : {
+      const page = shared ? await publicPage(cursor) : {
         entries: local.slice(offset, offset + limit),
         nextCursor: local.length > offset + limit ? offset + limit : null,
       };
@@ -267,6 +304,7 @@ export function mountGuestbook({ onOpen, onReturn, onWallEntries } = {}) {
         listTitle.focus({ preventScroll: true });
       }
       more.hidden = nextPage === null;
+      if (shared && page.translationsPending) void refreshTranslations(cursor, version);
     } catch {
       if (version === listVersion) listStatus.textContent = 'Could not load reflections. Reopen the guestbook to try again.';
     } finally {

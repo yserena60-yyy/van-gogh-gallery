@@ -32,8 +32,8 @@
       .entry-skip { bottom: max(24px, env(safe-area-inset-bottom)); }
     }
   </style>
-  <link rel="stylesheet" href="./style.css?v=guestbook-5" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="./style.css?v=guestbook-5"></noscript>
+  <link rel="stylesheet" href="./style.css?v=guestbook-translations" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="./style.css?v=guestbook-translations"></noscript>
   <script type="importmap">
     {
       "imports": {
@@ -645,7 +645,7 @@
           if (child !== dialog && child.id !== 'language-switch') child.style.display = 'none';
         }
         const [{ mountGuestbook }, { mountLanguageSwitch, translate, onLanguageChange }] = await Promise.all([
-          import('./guestbook.js?v=guestbook-receipt'), import('./i18n.js'),
+          import('./guestbook.js?v=guestbook-translations'), import('./i18n.js'),
         ]);
         const { show } = mountGuestbook();
         const back = document.querySelector('#guestbook-close');
@@ -656,7 +656,7 @@
         show();
         dialog.addEventListener('close', () => { location.href = './'; });
       } else {
-        await import('./viewer.js?v=guestbook-receipt');
+        await import('./viewer.js?v=guestbook-translations');
       }
     </script>
 </body>
